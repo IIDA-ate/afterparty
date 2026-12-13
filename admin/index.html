@@ -135,7 +135,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
-const VENUE_COST = 5500; // 場所代（円）
+const VENUE_COST = 5500; // 場所代（円・1人あたり）
 const DEADLINE =new Date('2026-12-13T23:59:59+09:00');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -168,10 +168,11 @@ function render(){
   setNum('#kpi-absent', `${abs.length}<span>名</span>`);
   setNum('#kpi-total', `${rows.length}<span>件</span>`);
   setNum('#kpi-fee', `¥${(att.length * FEE).toLocaleString('ja-JP')}`);
-  const budget = att.length * FEE - VENUE_COST;
+  const venue = att.length * VENUE_COST;
+  const budget = att.length * FEE - venue;
   setNum('#kpi-budget', `${budget < 0 ? '−' : ''}¥${Math.abs(budget).toLocaleString('ja-JP')}`);
   $('#kpi-budget .num').style.color = budget < 0 ? 'var(--no)' : 'var(--ok)';
-  $('#budget-sub').textContent = `会費 ¥${(att.length * FEE).toLocaleString('ja-JP')} − 場所代 ¥${VENUE_COST.toLocaleString('ja-JP')}`;
+  $('#budget-sub').textContent = `会費 ¥${(att.length * FEE).toLocaleString('ja-JP')} − 場所代 ¥${venue.toLocaleString('ja-JP')}（¥${VENUE_COST.toLocaleString('ja-JP')}×${att.length}名）`;
 
   const now = new Date();
   const days = Math.ceil((DEADLINE - now) / 86400000);
