@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f4f7f7">
@@ -135,6 +136,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
+const BUILD = '2026-12-14a'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
 const VENUE_COST = 5500; // 場所代（円・1人あたり）
 const DEADLINE =new Date('2026-12-13T23:59:59+09:00');
 const $ = s => document.querySelector(s);
@@ -243,7 +245,15 @@ document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () =
 }));
 $('#search').addEventListener('input', e => { query = e.target.value; render(); });
 $('#refresh').addEventListener('click', load);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+async function checkUpdate(){
+  try {
+    const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD) location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); load(); } });
+checkUpdate();
 setInterval(() => { if (!document.hidden) load(); }, 60000);
 
 $('#keysave').addEventListener('click', () => {
