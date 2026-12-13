@@ -154,8 +154,8 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
-const BUILD = '2026-12-14b'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
-let items = []; // 購入リスト（この端末のブラウザに保存）
+const BUILD = '2026-12-14c'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
+let items = [], serverItems = false; // 購入リスト（GAS対応済みならスプレッドシートに保存。未対応ならこの端末だけに保存）
 try { items = JSON.parse(localStorage.getItem('budgetItems') || '[]'); } catch(e){}
 const VENUE_COST = 5500; // 場所代（円・1人あたり）
 const DEADLINE =new Date('2026-12-13T23:59:59+09:00');
@@ -250,6 +250,7 @@ async function load(){
     }
     $('#error').hidden = true;
     FEE = data.fee || FEE; rows = data.rows || [];
+    if (Array.isArray(data.items)) { serverItems = true; items = data.items; store.set('budgetItems', JSON.stringify(items)); }
     store.set(cacheName(), JSON.stringify(data));
     $('#meta').textContent = `最終更新 ${data.updatedAt}（自動で1分ごとに更新）`;
     render();
@@ -277,15 +278,32 @@ function renderShop(budget){
     : '<div class="empty" style="padding:8px">まだ購入物はありません</div>';
 }
 function saveItems(){ store.set('budgetItems', JSON.stringify(items)); render(); }
-$('#shop-form').addEventListener('submit', e => {
+async function itemApi(body){
+  const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: KEY, ...body }) });
+  const j = await res.json();
+  if (!j || !j.ok) throw new Error(j && j.error || 'failed');
+  items = j.items; saveItems();
+}
+$('#shop-form').addEventListener('submit', async e => {
   e.preventDefault();
+  const form = e.target, btn = form.querySelector('button');
   const name = $('#s-name').value.trim(), qty = Math.floor(+$('#s-qty').value), price = Math.floor(+$('#s-price').value);
   if (!name || !(qty > 0) || !(price >= 0)) return;
-  items.push({ name, qty, price }); e.target.reset(); saveItems();
+  btn.disabled = true;
+  try {
+    if (serverItems) await itemApi({ action: 'addItem', name, qty, price });
+    else { items.push({ name, qty, price }); saveItems(); }
+    form.reset();
+  } catch(err) { alert('保存できませんでした。通信を確認してもう一度お試しください。'); }
+  finally { btn.disabled = false; }
 });
-$('#shop-list').addEventListener('click', e => {
+$('#shop-list').addEventListener('click', async e => {
   const n = e.target.dataset && e.target.dataset.del; if (n == null) return;
-  if (confirm(`「${items[n].name}」を削除しますか？`)) { items.splice(n, 1); saveItems(); }
+  if (!confirm(`「${items[n].name}」を削除しますか？`)) return;
+  try {
+    if (serverItems) await itemApi({ action: 'deleteItem', id: items[n].id });
+    else { items.splice(n, 1); saveItems(); }
+  } catch(err) { alert('削除できませんでした。通信を確認してもう一度お試しください。'); }
 });
 async function checkUpdate(){
   try {
