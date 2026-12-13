@@ -154,10 +154,14 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
-const BUILD = '2026-12-14c'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
+const BUILD = '2026-12-14d'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
 let items = [], serverItems = false; // 購入リスト（GAS対応済みならスプレッドシートに保存。未対応ならこの端末だけに保存）
 try { items = JSON.parse(localStorage.getItem('budgetItems') || '[]'); } catch(e){}
-const VENUE_COST = 5500; // 場所代（円・1人あたり）
+// 会場の申込書(Cafe&Meal MUJI グランフロント大阪)より。すべて税込・円
+const FOOD_PER = 5600;      // 料理（1人あたり。ドリンク込み）
+const MIN_GUARANTEE = 335000; // 最低保証料金（料理代がこれを下回ってもこの額は支払う）
+const VENUE_FEE = 22000;    // 会場使用料
+const EQUIP_FEE = 22000;    // パーティー機材・設置サービス
 const DEADLINE =new Date('2026-12-13T23:59:59+09:00');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -190,12 +194,14 @@ function render(){
   setNum('#kpi-absent', `${abs.length}<span>名</span>`);
   setNum('#kpi-total', `${rows.length}<span>件</span>`);
   setNum('#kpi-fee', `¥${(att.length * FEE).toLocaleString('ja-JP')}`);
-  const venue = att.length * VENUE_COST;
+  const food = Math.max(MIN_GUARANTEE, att.length * FOOD_PER);
+  const venue = food + VENUE_FEE + EQUIP_FEE;
   const budget = att.length * FEE - venue;
   setNum('#kpi-budget', `${budget < 0 ? '−' : ''}¥${Math.abs(budget).toLocaleString('ja-JP')}`);
   $('#kpi-budget .num').style.color = budget < 0 ? 'var(--no)' : 'var(--ok)';
   renderShop(budget);
-  $('#budget-sub').textContent = `会費 ¥${(att.length * FEE).toLocaleString('ja-JP')} − 場所代 ¥${venue.toLocaleString('ja-JP')}（¥${VENUE_COST.toLocaleString('ja-JP')}×${att.length}名）`;
+  $('#budget-sub').innerHTML = `会費 ${yen(att.length * FEE)} − 場所代 ${yen(venue)}<br>`
+    + `料理 ${yen(food)}（${yen(FOOD_PER)}×${att.length}名${food === MIN_GUARANTEE ? '／最低保証' : ''}）＋ 会場使用料 ${yen(VENUE_FEE)} ＋ 機材 ${yen(EQUIP_FEE)}`;
 
   const now = new Date();
   const days = Math.ceil((DEADLINE - now) / 86400000);
