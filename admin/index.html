@@ -154,11 +154,11 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
-const BUILD = '2026-12-14d'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
+const BUILD = '2026-12-14e'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
 let items = [], serverItems = false; // 購入リスト（GAS対応済みならスプレッドシートに保存。未対応ならこの端末だけに保存）
 try { items = JSON.parse(localStorage.getItem('budgetItems') || '[]'); } catch(e){}
 // 会場の申込書(Cafe&Meal MUJI グランフロント大阪)より。すべて税込・円
-const FOOD_PER = 5600;      // 料理（1人あたり。ドリンク込み）
+const FOOD_PER = 5500;      // 料理（1人あたり。ドリンク込み。申込書は5,600円だが5,500円で計算する指示）
 const MIN_GUARANTEE = 335000; // 最低保証料金（料理代がこれを下回ってもこの額は支払う）
 const VENUE_FEE = 22000;    // 会場使用料
 const EQUIP_FEE = 22000;    // パーティー機材・設置サービス
