@@ -100,6 +100,11 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
     <div class="card mini fee skeleton" id="kpi-fee"><div class="label">会費の見込み</div><div class="num">¥0</div></div>
     <div class="card mini deadline" id="kpi-deadline"><div class="label">返信期限 12/13 まで</div><div class="num">—</div></div>
   </section>
+  <section class="card budget skeleton" id="kpi-budget" style="margin-bottom:10px">
+    <div class="label" style="font-size:12px;color:var(--soft)">経費枠（景品など）＝会費 − 場所代</div>
+    <div class="num" style="font:500 34px/1.2 var(--serif);color:var(--ok)">¥0</div>
+    <div class="sub" id="budget-sub" style="font-size:11px;color:var(--muted)">—</div>
+  </section>
 
   <div class="sec-title"><h2>新郎側・新婦側</h2><span>出席 / 欠席</span></div>
   <div class="card" id="split"></div>
@@ -130,7 +135,8 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
-const DEADLINE = new Date('2026-12-13T23:59:59+09:00');
+const VENUE_COST = 5500; // 場所代（円）
+const DEADLINE =new Date('2026-12-13T23:59:59+09:00');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
@@ -162,6 +168,10 @@ function render(){
   setNum('#kpi-absent', `${abs.length}<span>名</span>`);
   setNum('#kpi-total', `${rows.length}<span>件</span>`);
   setNum('#kpi-fee', `¥${(att.length * FEE).toLocaleString('ja-JP')}`);
+  const budget = att.length * FEE - VENUE_COST;
+  setNum('#kpi-budget', `${budget < 0 ? '−' : ''}¥${Math.abs(budget).toLocaleString('ja-JP')}`);
+  $('#kpi-budget .num').style.color = budget < 0 ? 'var(--no)' : 'var(--ok)';
+  $('#budget-sub').textContent = `会費 ¥${(att.length * FEE).toLocaleString('ja-JP')} − 場所代 ¥${VENUE_COST.toLocaleString('ja-JP')}`;
 
   const now = new Date();
   const days = Math.ceil((DEADLINE - now) / 86400000);
