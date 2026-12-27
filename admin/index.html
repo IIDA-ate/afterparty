@@ -65,6 +65,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 .badge.ok{background:#e3efe9;color:#3c6656}.badge.no{background:#f4e7e4;color:#86554d}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:11px;color:var(--soft)}
 .tag{padding:1px 8px;border:1px solid var(--line);border-radius:999px;background:#fff}
+.tag.free{min-height:34px;padding:0 14px;color:var(--soft);font:600 12px var(--mincho)}.tag.free[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#fff}
 .tag.alg{border-color:#e7c9a9;background:#fcf5ec;color:#86602c}
 .msg{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#f5f8f8;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .time{margin-top:6px;color:var(--muted);font-size:10px}
@@ -138,6 +139,7 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
     <button class="chip" data-f="欠席" aria-pressed="false">欠席</button>
     <button class="chip" data-f="新郎側" aria-pressed="false">新郎側</button>
     <button class="chip" data-f="新婦側" aria-pressed="false">新婦側</button>
+    <button class="chip" data-f="会費無料" aria-pressed="false">会費無料</button>
   </div>
   <input class="search" id="search" type="search" placeholder="名前・ふりがなで検索" autocomplete="off">
   <div class="list" id="list"></div>
@@ -154,12 +156,16 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
 
 <script>
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbw-0rzzmrKLfz5dLbtM5t4QFa1RXsMNIkUI10S3l9srWN-81bIPs1nqdWJmN1I1lGgi/exec';
-const BUILD = '2026-12-14e'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
+const BUILD = '2026-12-27a'; // 画面を更新したらこの値を変える→開いている端末が自動で読み直す
 let items = [], serverItems = false; // 購入リスト（GAS対応済みならスプレッドシートに保存。未対応ならこの端末だけに保存）
 try { items = JSON.parse(localStorage.getItem('budgetItems') || '[]'); } catch(e){}
 // 会場の申込書(Cafe&Meal MUJI グランフロント大阪)より。すべて税込・円
 const FOOD_PER = 5500;      // 料理（1人あたり。ドリンク込み。申込書は5,600円だが5,500円で計算する指示）
 const MIN_GUARANTEE = 335000; // 最低保証料金（料理代がこれを下回ってもこの額は支払う）
+// 会費無料の人（アメフト後輩）は購入リストのシートに「会費無料:氏名」の0円行として保存する
+// shortcut: 氏名で判定するので同姓同名は両方無料になる。起きたら回答ごとのIDで持つ
+const FREE = '会費無料:';
+const isFree = name => items.some(i => i.name === FREE + name);
 const VENUE_FEE = 22000;    // 会場使用料
 const EQUIP_FEE = 22000;    // パーティー機材・設置サービス
 const DEADLINE =new Date('2026-12-13T23:59:59+09:00');
@@ -193,14 +199,16 @@ function render(){
   $('#kpi-rate').textContent = rows.length ? `出席率 ${Math.round(att.length / rows.length * 100)}%` : 'まだ回答はありません';
   setNum('#kpi-absent', `${abs.length}<span>名</span>`);
   setNum('#kpi-total', `${rows.length}<span>件</span>`);
-  setNum('#kpi-fee', `¥${(att.length * FEE).toLocaleString('ja-JP')}`);
+  const free = att.filter(r => isFree(r.name)).length;
+  const income = (att.length - free) * FEE; // 無料の人も料理代(1人分)は場所代に含めて経費から出る
+  setNum('#kpi-fee', `¥${income.toLocaleString('ja-JP')}`);
   const food = Math.max(MIN_GUARANTEE, att.length * FOOD_PER);
   const venue = food + VENUE_FEE + EQUIP_FEE;
-  const budget = att.length * FEE - venue;
+  const budget = income - venue;
   setNum('#kpi-budget', `${budget < 0 ? '−' : ''}¥${Math.abs(budget).toLocaleString('ja-JP')}`);
   $('#kpi-budget .num').style.color = budget < 0 ? 'var(--no)' : 'var(--ok)';
   renderShop(budget);
-  $('#budget-sub').innerHTML = `会費 ${yen(att.length * FEE)} − 場所代 ${yen(venue)}<br>`
+  $('#budget-sub').innerHTML = `会費 ${yen(income)}（${att.length - free}名${free ? `・会費無料 ${free}名は0円` : ''}）− 場所代 ${yen(venue)}<br>`
     + `料理 ${yen(food)}（${yen(FOOD_PER)}×${att.length}名${food === MIN_GUARANTEE ? '／最低保証' : ''}）＋ 会場使用料 ${yen(VENUE_FEE)} ＋ 機材 ${yen(EQUIP_FEE)}`;
 
   const now = new Date();
@@ -222,7 +230,7 @@ function render(){
 
   const q = query.trim().toLowerCase();
   const list = rows.filter(r =>
-    (filter === 'all' || r.attendance === filter || r.side === filter) &&
+    (filter === 'all' || r.attendance === filter || r.side === filter || (filter === '会費無料' && r.attendance === '出席' && isFree(r.name))) &&
     (!q || (r.name + r.kana).toLowerCase().includes(q))
   ).slice().reverse();
   $('#list-count').textContent = `${list.length}件`;
@@ -231,6 +239,7 @@ function render(){
       <div class="top"><div><div class="name">${esc(r.name)}</div><div class="kana">${esc(r.kana)}</div></div>
         <span class="badge ${r.attendance === '出席' ? 'ok' : 'no'}">${esc(r.attendance)}</span></div>
       <div class="tags"><span class="tag">${esc(r.side)}</span>${r.allergy === 'あり' ? `<span class="tag alg">アレルギー：${esc(r.allergyDetail)}</span>` : ''}</div>
+      ${r.attendance === '出席' ? `<div class="tags"><button type="button" class="tag free" data-free="${esc(r.name)}" aria-pressed="${isFree(r.name)}">${isFree(r.name) ? '✓ 会費無料（アメフト後輩）' : '会費無料にする'}</button></div>` : ''}
       <div class="time">${esc(r.at)} 回答</div>
     </article>`).join('') : `<div class="card empty">${rows.length ? '該当する回答はありません' : 'まだ回答はありません。届くとここに表示されます。'}</div>`;
 }
@@ -279,7 +288,7 @@ function renderShop(budget){
   const left = budget - spent;
   $('#shop-total').textContent = `合計 ${yen(spent)}`;
   $('#budget-left').innerHTML = `<span>購入済み ${yen(spent)}</span><b style="color:${left < 0 ? 'var(--no)' : 'var(--ok)'}">残り ${yen(left)}</b>`;
-  $('#shop-list').innerHTML = items.length ? items.map((i, n) =>
+  $('#shop-list').innerHTML = items.some(i => !i.name.startsWith(FREE)) ? items.map((i, n) => i.name.startsWith(FREE) ? '' :
     `<div class="shop-item"><div>${esc(i.name)}<small>${i.qty}個 × ${yen(i.price)}</small></div><b>${yen(i.qty * i.price)}</b><button type="button" data-del="${n}" aria-label="削除">×</button></div>`).join('')
     : '<div class="empty" style="padding:8px">まだ購入物はありません</div>';
 }
@@ -310,6 +319,15 @@ $('#shop-list').addEventListener('click', async e => {
     if (serverItems) await itemApi({ action: 'deleteItem', id: items[n].id });
     else { items.splice(n, 1); saveItems(); }
   } catch(err) { alert('削除できませんでした。通信を確認してもう一度お試しください。'); }
+});
+$('#list').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-free]'); if (!btn) return;
+  const name = FREE + btn.dataset.free, i = items.findIndex(x => x.name === name);
+  btn.disabled = true;
+  try {
+    if (serverItems) await itemApi(i < 0 ? { action: 'addItem', name, qty: 1, price: 0 } : { action: 'deleteItem', id: items[i].id });
+    else { if (i < 0) items.push({ name, qty: 1, price: 0 }); else items.splice(i, 1); saveItems(); }
+  } catch(err) { btn.disabled = false; alert('保存できませんでした。通信を確認してもう一度お試しください。'); }
 });
 async function checkUpdate(){
   try {
